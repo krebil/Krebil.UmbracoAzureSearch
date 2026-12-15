@@ -97,6 +97,26 @@ public partial class AzureSearchSearcherTests
         );
     }
 
+    // A prefix term is not analyzed, so "Saint-Germain*" alone matches no token. The analyzed term finds the word.
+    [TestCase("Saint-Germain")]
+    [TestCase("saint-germain")]
+    [TestCase("Germain")]
+    [TestCase("germ")]
+    public async Task CanQuerySingleDocumentBySingleWordThatTheAnalyzerSplits(string query)
+    {
+        SearchResult result = await SearchAsync(
+            query: query
+        );
+
+        Assert.Multiple(
+            () =>
+            {
+                Assert.That(result.Total, Is.EqualTo(1));
+                Assert.That(result.Documents.First().Id, Is.EqualTo(_documentIds[12]));
+            }
+        );
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task CanQueryMultipleDocumentsByCommonWord(bool even)
