@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -173,7 +173,7 @@ public class AzureSearchAnalyzerTests
     }
 
     [Test]
-    public async Task AMappedCultureWritesCultureAndInvariantCopies()
+    public async Task AMappedCultureWritesItsCultureAndInvariantTextsToItsCopies()
     {
         var service = Service(FieldPerCulture, """
             {"name":"umb-publishedcontent","fields":[{"name":"id","type":"Edm.String","key":true},
@@ -186,16 +186,16 @@ public class AzureSearchAnalyzerTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(Strings(document, "allTextsR1_fr"), Is.EqualTo(new[] { "Bateau rouge" }));
-            Assert.That(Strings(document, "allTextsR1_inv"), Is.EqualTo(new[] { "RB-42" }));
+            Assert.That(Strings(document, "allTextsR1_fr"), Is.EquivalentTo(new[] { "Bateau rouge", "RB-42" }));
+            Assert.That(document.TryGetProperty("allTextsR1_inv", out _), Is.False);
             Assert.That(Strings(document, "allTextsR1"), Is.Empty);
-            Assert.That(document.GetProperty("suggestion_fr").GetString(), Is.EqualTo("Bateau rouge"));
+            Assert.That(document.GetProperty("suggestion_fr").GetString(), Does.Contain("Bateau rouge").And.Contain("RB-42"));
             Assert.That(document.GetProperty("suggestion").ValueKind, Is.EqualTo(JsonValueKind.Null));
         });
     }
 
     [Test]
-    public async Task AnInvariantDocumentWritesTheInvariantCopyAndTheSharedFields()
+    public async Task AnInvariantDocumentWritesEveryCopyAndTheSharedFields()
     {
         var service = Service(FieldPerCulture);
 
@@ -204,6 +204,8 @@ public class AzureSearchAnalyzerTests
         Assert.Multiple(() =>
         {
             Assert.That(Strings(document, "allTextsR1_inv"), Is.EqualTo(new[] { "Red boat" }));
+            Assert.That(Strings(document, "allTextsR1_fr"), Is.EqualTo(new[] { "Red boat" }));
+            Assert.That(Strings(document, "allTextsR1_pt"), Is.EqualTo(new[] { "Red boat" }));
             Assert.That(Strings(document, "allTextsR1"), Is.EqualTo(new[] { "Red boat" }));
             Assert.That(document.GetProperty("suggestion").GetString(), Is.EqualTo("Red boat"));
         });
@@ -251,7 +253,7 @@ public class AzureSearchAnalyzerTests
     }
 
     [Test]
-    public async Task AMappedCultureQuerySearchesItsCopiesAndTheInvariantCopies()
+    public async Task AMappedCultureQuerySearchesItsCopiesOnly()
     {
         var service = Service(index => FieldPerCulture(index.Field("title", f => f.Searchable().PerCulture())));
 
@@ -261,8 +263,8 @@ public class AzureSearchAnalyzerTests
         var fields = SearchFields(body)!.Split(',');
         Assert.Multiple(() =>
         {
-            Assert.That(fields, Does.Contain("allTextsR1_fr").And.Contains("allTexts_inv").And.Contains("title_texts_r2_fr").And.Contains("title_texts_inv"));
-            Assert.That(fields, Has.None.EqualTo("allTexts").And.None.Contains("_pt"));
+            Assert.That(fields, Does.Contain("allTextsR1_fr").And.Contains("title_texts_r2_fr"));
+            Assert.That(fields, Has.None.EqualTo("allTexts").And.None.Contains("_pt").And.None.Contains("_inv"), "One analyzer per query.");
             Assert.That(body.GetProperty("filter").GetString(), Does.Contain("culture eq 'fr-fr' or culture eq 'inv'"));
         });
     }
@@ -298,7 +300,7 @@ public class AzureSearchAnalyzerTests
 
         await service.CreateSearcher().SearchAsync(IndexAlias, query: "bat", culture: "fr-FR", maxSuggestions: 5);
 
-        Assert.That(SearchFields(service.LastAutocompleteBody()), Is.EqualTo("suggestion_fr,suggestion_inv"));
+        Assert.That(SearchFields(service.LastAutocompleteBody()), Is.EqualTo("suggestion_fr"));
     }
 
     [Test]

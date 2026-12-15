@@ -96,6 +96,7 @@ The package checks the [index configuration](index-configuration.md#validation) 
 | Change `Analyzers:Mode`, add a culture, change an analyzer | Yes |
 | Add an Umbraco language outside the culture map of an `IndexPerCulture` index | Yes, to fill the new fallback index |
 | Change `SuggestionAnalyzer` or suggestion fields | Yes |
+| Upgrade a `FieldPerCulture` index to the version where a mapped culture writes its invariant texts to its own copies | Yes. Until the rebuild, a query in a mapped culture does not find invariant texts of variant items. See [FieldPerCulture](analyzers.md#fieldperculture). |
 
 ## Rebuild required at startup
 
