@@ -309,18 +309,15 @@ public class AzureSearchSearcher(
         };
 
         // Only a search without any criteria finds nothing, as in the Examine provider; otherwise no query matches all.
-        // For single-word queries, append * for prefix matching
         if (query is null && filters is null && facets is null && sorters is null
             && culture is null && segment is null && accessContext is null)
         {
             return new SearchResult(0, [], []);
         }
-        var searchText = string.IsNullOrWhiteSpace(query)
-            ? "*"
-            : query.Contains(' ') ? query : $"{query}*";
+        var searchText = SearchText(query, queryType);
 
-        // Spell check: the lexicon speller corrects the query terms of a mapped culture. Azure does not correct prefix
-        // (one-word, "*") queries, and returns no corrected text.
+        // Spell check: the lexicon speller corrects the query terms of a mapped culture. Azure does not correct a prefix
+        // term ("*").
         if (definition.QueryLanguage(culture) is { } queryLanguage
             && !serviceProvider.GetRequiredService<SpellerState>().IsRejected(physicalIndex.Name))
         {
@@ -602,6 +599,18 @@ public class AzureSearchSearcher(
             .Take(maxSuggestions)
             .ToArray();
         return suggestions.Length > 0 ? suggestions : null;
+    }
+
+    // A single word also matches as a prefix. Azure does not analyze a prefix term, so in the simple syntax the word goes
+    // twice, "word | word*": the analyzed term matches a word the analyzer splits (Saint-Germain) or stems (joueurs),
+    // and the prefix term matches a partial word. The full Lucene syntax has no "|" operator, so it keeps "word*".
+    internal static string SearchText(string? query, SearchQueryType queryType)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return "*";
+        if (query.Contains(' '))
+            return query;
+        return queryType == SearchQueryType.Simple ? $"{query} | {query}*" : $"{query}*";
     }
 
     // Empty (every searchable field, as before) outside FieldPerCulture. In FieldPerCulture, a mapped culture searches
