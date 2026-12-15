@@ -116,9 +116,10 @@ public class DocumentMapper
             [IndexConstants.FieldNames.AccessKeys] = accessKeys.Select(g => g.AsKeyword()).ToArray(),
         };
 
-        // FieldPerCulture: a mapped culture writes its culture texts to the culture copies and its invariant texts to
-        // the invariant copies. An invariant document writes the invariant copies and the shared fields, so queries
-        // in any culture find it. An unmapped culture writes the shared fields, as without copies.
+        // FieldPerCulture: a query searches the copies of one culture only, so every word of it goes through one
+        // analyzer. A mapped culture writes all its texts, invariant texts included, to its culture copies. An
+        // invariant document writes every copy and the shared fields, so queries in any culture find it. An unmapped
+        // culture writes the shared fields, as without copies.
         var suffix = definition.CultureSuffix(variation.Culture);
         Texts shared = suffix is null ? all : Texts.Empty;
         WriteAggregates(document, shared, null);
@@ -126,14 +127,14 @@ public class DocumentMapper
         {
             if (suffix is not null)
             {
-                var cultureTexts = TextsOf(MergeFields(fieldsByFieldName, variation, f => f.Culture is not null), definition);
-                var invariantTexts = TextsOf(MergeFields(fieldsByFieldName, variation, f => f.Culture is null), definition);
-                WriteCopies(document, fieldMappings, cultureTexts, suffix, definition);
-                WriteCopies(document, fieldMappings, invariantTexts, IndexDefinition.InvariantSuffix, definition);
+                WriteCopies(document, fieldMappings, all, suffix, definition);
             }
             else if (variation.Culture is null)
             {
-                WriteCopies(document, fieldMappings, all, IndexDefinition.InvariantSuffix, definition);
+                foreach (var (copySuffix, _) in definition.Copies())
+                {
+                    WriteCopies(document, fieldMappings, all, copySuffix, definition);
+                }
             }
         }
 
