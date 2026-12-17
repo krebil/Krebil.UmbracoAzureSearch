@@ -64,22 +64,26 @@ What each document writes:
 
 | Document | Culture copies | Invariant copies | Shared fields |
 |---|---|---|---|
-| Mapped culture | The culture texts | The invariant property texts of the item | Empty |
-| Invariant (`culture = inv`) | None | All texts | All texts |
+| Mapped culture | All texts, invariant property texts included | None | Empty |
+| Invariant (`culture = inv`) | All texts, in every culture copy | All texts | All texts |
 | Unmapped culture | None | None | All texts |
 
 What each query searches:
 
 | Query culture | Fields searched |
 |---|---|
-| Mapped | The copies of that culture plus the invariant copies |
+| Mapped | The copies of that culture |
 | Unmapped, or no culture | The shared aggregate text fields |
 
-The culture filter is the same as before: `culture eq '<culture>' or culture eq 'inv'`. Term autocomplete (`maxSuggestions`) completes from the suggestion copy of the culture plus the invariant copy.
+The culture filter is the same as before: `culture eq '<culture>' or culture eq 'inv'`. Term autocomplete (`maxSuggestions`) completes from the suggestion copy of the culture.
+
+A query in a mapped culture goes through one analyzer only. The search mode is `all`, so every query term must match. If the query also searched copies with a different analyzer, a stopword that one analyzer removes and the other keeps would have to match in the copy that keeps it. For example, `fr.microsoft` removes "la" and `standard.lucene` keeps it. A French page name with "la" would then not match its own name.
+
+The invariant copies get the texts of invariant documents only. Queries in an unmapped culture, or with no culture, do not search them.
 
 ### PerCulture fields
 
-`.PerCulture()` (or `"PerCulture": true`) on a searchable opted-in field gives its four text fields a copy per mapped culture and an invariant copy, with the culture analyzers. A query in a mapped culture searches those copies too. Its text is already part of the aggregate copies, so `.PerCulture()` matters most for scoring profiles that boost the field.
+`.PerCulture()` (or `"PerCulture": true`) on a searchable opted-in field gives its four text fields a copy per mapped culture and an invariant copy, with the culture analyzers. A query in a mapped culture searches the copies of its culture too. Its text is already part of the aggregate copies, so `.PerCulture()` matters most for scoring profiles that boost the field.
 
 A field without `.PerCulture()` keeps its shared text fields only. `.PerCulture()` has no effect in mode `None`.
 
@@ -212,4 +216,4 @@ See [Field budget](index-definition.md#field-budget) for how fields are counted.
 - Each mapped culture adds about 5 fields: 4 aggregate copies and 1 suggestion copy. Each `.PerCulture()` field adds 4 more per mapped culture. Watch the field limit on older Basic services (100 fields).
 - Basic allows 15 indexes, and older Basic services 5. Count the indexes before you turn on `IndexPerCulture`, and set `UmbracoAzureSearch:MaxIndexes`.
 - Use Azure analyzer names, not culture names: `pt-Br.microsoft`, not `pt-BR`. See the [list of language analyzers](https://learn.microsoft.com/azure/search/index-add-language-analyzers#supported-language-analyzers).
-- A single-word query gets a `*` suffix for prefix matching. Azure does not run the language analyzer on prefix terms, so a one-word query matches the start of indexed tokens, not word forms.
+- A one-word query of letters and digits goes to Azure twice, as the analyzed term and as a prefix term (`boat | boat*`). The analyzed term matches word forms. The prefix term matches the start of indexed tokens, because Azure does not run the language analyzer on prefix terms. The full Lucene syntax has no `|` operator, so there the query is only the prefix term (`boat*`). A word with punctuation, such as `2026-11-03` or `e-mail`, goes to Azure as typed and gets the analyzer, so it matches whole tokens unless you add `*`. A query that already ends with `*` stays a prefix term without the analyzer.

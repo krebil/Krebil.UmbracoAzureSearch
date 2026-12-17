@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Azure;
 using Azure.Search.Documents;
@@ -174,11 +175,10 @@ public class AzureSearchSearcher(
                 options.Select.Add(field);
             }
 
-            // With suggestion copies, a mapped culture suggests from its copy plus the invariant copy.
+            // With suggestion copies, a mapped culture suggests from its copy, which holds the invariant texts too.
             if (definition.SuggestionsPerCulture && definition.CultureSuffix(culture) is { } suffix)
             {
                 options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, suffix));
-                options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, IndexDefinition.InvariantSuffix));
             }
 
             Response<SuggestResults<SearchDocument>> response;
@@ -317,7 +317,7 @@ public class AzureSearchSearcher(
         var searchText = SearchText(query, queryType);
 
         // Spell check: the lexicon speller corrects the query terms of a mapped culture. Azure does not correct a prefix
-        // term ("*").
+        // term ("boat*").
         if (definition.QueryLanguage(culture) is { } queryLanguage
             && !serviceProvider.GetRequiredService<SpellerState>().IsRejected(physicalIndex.Name))
         {
@@ -328,7 +328,7 @@ public class AzureSearchSearcher(
             };
         }
 
-        // FieldPerCulture: search the copies of the request culture plus the invariant copies, analyzed per culture.
+        // FieldPerCulture: search the copies of the request culture only, analyzed by the culture analyzer.
         var searchFields = SearchFields(definition, culture);
         foreach (var field in searchFields)
         {
@@ -559,11 +559,10 @@ public class AzureSearchSearcher(
             Filter = string.Join(" and ", filterClauses)
         };
 
-        // With suggestion copies, a mapped culture completes from its copy plus the invariant copy.
+        // With suggestion copies, a mapped culture completes from its copy, which holds the invariant texts too.
         if (definition.SuggestionsPerCulture && definition.CultureSuffix(culture) is { } suffix)
         {
             options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, suffix));
-            options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, IndexDefinition.InvariantSuffix));
         }
         Response<AutocompleteResults> response;
         try
@@ -601,20 +600,26 @@ public class AzureSearchSearcher(
         return suggestions.Length > 0 ? suggestions : null;
     }
 
-    // A single word also matches as a prefix. Azure does not analyze a prefix term, so in the simple syntax the word goes
-    // twice, "word | word*": the analyzed term matches a word the analyzer splits (Saint-Germain) or stems (joueurs),
-    // and the prefix term matches a partial word. The full Lucene syntax has no "|" operator, so it keeps "word*".
+    // A one-word query of letters and digits also matches as a prefix. Azure does not analyze a prefix term, so in the
+    // simple syntax the word goes twice, "word | word*": the analyzed term matches a word the analyzer stems (joueurs),
+    // and the prefix term matches a partial word. The full Lucene syntax has no "|" operator, so it keeps "word*". A word
+    // with punctuation ("Saint-Germain", "2026-11-03") goes as typed: no token starts with the punctuated form, and the
+    // analyzer splits it as it split the indexed text. A query that already ends with "*" keeps its wildcard, and a query
+    // of two or more words goes as typed.
     internal static string SearchText(string? query, SearchQueryType queryType)
     {
-        if (string.IsNullOrWhiteSpace(query))
+        var text = query?.Trim();
+        if (string.IsNullOrEmpty(text))
             return "*";
-        if (query.Contains(' '))
-            return query;
-        return queryType == SearchQueryType.Simple ? $"{query} | {query}*" : $"{query}*";
+        if (!text.EnumerateRunes().All(Rune.IsLetterOrDigit))
+            return text;
+        return queryType == SearchQueryType.Simple ? $"{text} | {text}*" : $"{text}*";
     }
 
     // Empty (every searchable field, as before) outside FieldPerCulture. In FieldPerCulture, a mapped culture searches
-    // its copies plus the invariant copies, and any other request searches the shared aggregate text fields.
+    // its copies only, which hold the invariant texts too, and any other request searches the shared aggregate text
+    // fields. One analyzer per query: with searchMode all, a stopword that one analyzer drops and another keeps would
+    // have to match in the copy that keeps it.
     private static string[] SearchFields(IndexDefinition definition, string? culture)
     {
         if (!definition.FieldPerCulture)
@@ -622,9 +627,7 @@ public class AzureSearchSearcher(
 
         if (definition.CultureSuffix(culture) is { } suffix)
         {
-            return IndexSchema.CopyNames(definition, suffix)
-                .Concat(IndexSchema.CopyNames(definition, IndexDefinition.InvariantSuffix))
-                .ToArray();
+            return IndexSchema.CopyNames(definition, suffix).ToArray();
         }
 
         return IndexSchema.Aggregates.Select(a => a.Name).ToArray();

@@ -16,11 +16,15 @@ public class AzureSearchSearcherQueryTextTests
         return service.LastSearchBody().GetProperty("search").GetString();
     }
 
-    [TestCase("Saint-Germain", "Saint-Germain | Saint-Germain*")]
     [TestCase("joueurs", "joueurs | joueurs*")]
-    [TestCase("L'Équipe", "L'Équipe | L'Équipe*")]
+    [TestCase("Germain", "Germain | Germain*")]
     public async Task SearchesASingleWordAsTheAnalyzedTermOrAPrefix(string query, string expected)
         => Assert.That(await SearchTextAsync(query), Is.EqualTo(expected));
+
+    [TestCase("Saint-Germain")]
+    [TestCase("L'Équipe")]
+    public async Task SearchesAPunctuatedWordAsTyped(string query)
+        => Assert.That(await SearchTextAsync(query), Is.EqualTo(query));
 
     [Test]
     public async Task SearchesSeveralWordsAsTyped()
