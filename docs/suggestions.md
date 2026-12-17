@@ -77,7 +77,7 @@ When appsettings and code set the same value, code wins.
 | `Enabled` | `.Suggestions(bool)` | `true` | `false` gives the index no suggestions and saves the index space. |
 | `Fields` | `.SuggestionFields(params string[])` | Highest-relevance texts | The Umbraco fields whose texts feed suggestions. |
 
-With the `FieldPerCulture` analyzer mode, the suggestion field gets a copy per mapped culture by default, and a mapped culture completes from its copy plus the invariant copy. Set `Analyzers:SuggestionAnalyzer` to a fixed analyzer, for example `standard.lucene`, to keep one shared suggestion field. See [SuggestionAnalyzer](analyzers.md#suggestionanalyzer) for when to pick which.
+With the `FieldPerCulture` analyzer mode, the suggestion field gets a copy per mapped culture by default, and a mapped culture completes from its copy. Set `Analyzers:SuggestionAnalyzer` to a fixed analyzer, for example `standard.lucene`, to keep one shared suggestion field. See [SuggestionAnalyzer](analyzers.md#suggestionanalyzer) for when to pick which.
 
 The settings used to be under `UmbracoAzureSearch:Suggestions:<alias>`. The package still reads that location and logs a warning. See [Settings that move](upgrading.md#settings-that-move).
 
@@ -158,7 +158,7 @@ When appsettings and code set the same value, code wins.
 | Parameter | Behavior |
 |---|---|
 | `filters` | The same `Filter` types as `SearchAsync`. Text filters are left out, as for term suggestions. A filter on a field no document has finds nothing; negated, it is left out. |
-| `culture` | Documents of the culture and invariant documents match. With `FieldPerCulture` and suggestion copies, a mapped culture suggests from its copy plus the invariant copy. With a fixed `SuggestionAnalyzer`, the shared field and the culture filter apply. With `IndexPerCulture`, the culture picks the index, and a call without a culture throws. |
+| `culture` | Documents of the culture and invariant documents match. With `FieldPerCulture` and suggestion copies, a mapped culture suggests from its copy. With a fixed `SuggestionAnalyzer`, the shared field and the culture filter apply. With `IndexPerCulture`, the culture picks the index, and a call without a culture throws. |
 | `segment` | As in `SearchAsync`. |
 | `accessContext` | Protected content as in `SearchAsync`. |
 | `top` | 5 by default. Values are limited to 1 to 100. |

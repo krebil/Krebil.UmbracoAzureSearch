@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Azure;
 using Microsoft.Extensions.DependencyInjection;
@@ -132,7 +132,7 @@ public class AzureSearchSuggestAsyncTests
         var bodies = SuggestBodies(service);
         Assert.Multiple(() =>
         {
-            Assert.That(String(bodies[0], "searchFields"), Is.EqualTo("suggestion_fr,suggestion_inv"));
+            Assert.That(String(bodies[0], "searchFields"), Is.EqualTo("suggestion_fr"));
             Assert.That(String(bodies[1], "searchFields"), Is.Null, "An unmapped culture uses the shared field.");
         });
     }

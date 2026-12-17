@@ -175,11 +175,10 @@ public class AzureSearchSearcher(
                 options.Select.Add(field);
             }
 
-            // With suggestion copies, a mapped culture suggests from its copy plus the invariant copy.
+            // With suggestion copies, a mapped culture suggests from its copy, which holds the invariant texts too.
             if (definition.SuggestionsPerCulture && definition.CultureSuffix(culture) is { } suffix)
             {
                 options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, suffix));
-                options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, IndexDefinition.InvariantSuffix));
             }
 
             Response<SuggestResults<SearchDocument>> response;
@@ -329,7 +328,7 @@ public class AzureSearchSearcher(
             };
         }
 
-        // FieldPerCulture: search the copies of the request culture plus the invariant copies, analyzed per culture.
+        // FieldPerCulture: search the copies of the request culture only, analyzed by the culture analyzer.
         var searchFields = SearchFields(definition, culture);
         foreach (var field in searchFields)
         {
@@ -560,11 +559,10 @@ public class AzureSearchSearcher(
             Filter = string.Join(" and ", filterClauses)
         };
 
-        // With suggestion copies, a mapped culture completes from its copy plus the invariant copy.
+        // With suggestion copies, a mapped culture completes from its copy, which holds the invariant texts too.
         if (definition.SuggestionsPerCulture && definition.CultureSuffix(culture) is { } suffix)
         {
             options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, suffix));
-            options.SearchFields.Add(IndexDefinition.CopyName(IndexConstants.FieldNames.Suggestion, IndexDefinition.InvariantSuffix));
         }
         Response<AutocompleteResults> response;
         try
@@ -619,7 +617,9 @@ public class AzureSearchSearcher(
     }
 
     // Empty (every searchable field, as before) outside FieldPerCulture. In FieldPerCulture, a mapped culture searches
-    // its copies plus the invariant copies, and any other request searches the shared aggregate text fields.
+    // its copies only, which hold the invariant texts too, and any other request searches the shared aggregate text
+    // fields. One analyzer per query: with searchMode all, a stopword that one analyzer drops and another keeps would
+    // have to match in the copy that keeps it.
     private static string[] SearchFields(IndexDefinition definition, string? culture)
     {
         if (!definition.FieldPerCulture)
@@ -627,9 +627,7 @@ public class AzureSearchSearcher(
 
         if (definition.CultureSuffix(culture) is { } suffix)
         {
-            return IndexSchema.CopyNames(definition, suffix)
-                .Concat(IndexSchema.CopyNames(definition, IndexDefinition.InvariantSuffix))
-                .ToArray();
+            return IndexSchema.CopyNames(definition, suffix).ToArray();
         }
 
         return IndexSchema.Aggregates.Select(a => a.Name).ToArray();
