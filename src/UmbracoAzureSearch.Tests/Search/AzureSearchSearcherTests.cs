@@ -64,7 +64,7 @@ public partial class AzureSearchSearcherTests : AzureSearchTestBase
                                 StartDate().AddDays(i),
                                 StartDate().AddDays(i * 2)
                             ],
-                            Texts = ["all", i % 2 == 0 ? "even" : "odd", $"single{i}", $"phrase search single{i}"]
+                            Texts = ["all", i % 2 == 0 ? "even" : "odd", $"single{i}", $"phrase search single{i}", .. (i == 12 ? ["Saint-Germain"] : Array.Empty<string>())]
                         },
                         Culture: null,
                         Segment: null
