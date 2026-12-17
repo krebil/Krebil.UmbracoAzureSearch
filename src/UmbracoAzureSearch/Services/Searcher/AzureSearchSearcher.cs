@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Azure;
 using Azure.Search.Documents;
@@ -317,7 +318,7 @@ public class AzureSearchSearcher(
         var searchText = SearchText(query, queryType);
 
         // Spell check: the lexicon speller corrects the query terms of a mapped culture. Azure does not correct a prefix
-        // term ("*").
+        // term ("boat*").
         if (definition.QueryLanguage(culture) is { } queryLanguage
             && !serviceProvider.GetRequiredService<SpellerState>().IsRejected(physicalIndex.Name))
         {
@@ -601,16 +602,20 @@ public class AzureSearchSearcher(
         return suggestions.Length > 0 ? suggestions : null;
     }
 
-    // A single word also matches as a prefix. Azure does not analyze a prefix term, so in the simple syntax the word goes
-    // twice, "word | word*": the analyzed term matches a word the analyzer splits (Saint-Germain) or stems (joueurs),
-    // and the prefix term matches a partial word. The full Lucene syntax has no "|" operator, so it keeps "word*".
+    // A one-word query of letters and digits also matches as a prefix. Azure does not analyze a prefix term, so in the
+    // simple syntax the word goes twice, "word | word*": the analyzed term matches a word the analyzer stems (joueurs),
+    // and the prefix term matches a partial word. The full Lucene syntax has no "|" operator, so it keeps "word*". A word
+    // with punctuation ("Saint-Germain", "2026-11-03") goes as typed: no token starts with the punctuated form, and the
+    // analyzer splits it as it split the indexed text. A query that already ends with "*" keeps its wildcard, and a query
+    // of two or more words goes as typed.
     internal static string SearchText(string? query, SearchQueryType queryType)
     {
-        if (string.IsNullOrWhiteSpace(query))
+        var text = query?.Trim();
+        if (string.IsNullOrEmpty(text))
             return "*";
-        if (query.Contains(' '))
-            return query;
-        return queryType == SearchQueryType.Simple ? $"{query} | {query}*" : $"{query}*";
+        if (!text.EnumerateRunes().All(Rune.IsLetterOrDigit))
+            return text;
+        return queryType == SearchQueryType.Simple ? $"{text} | {text}*" : $"{text}*";
     }
 
     // Empty (every searchable field, as before) outside FieldPerCulture. In FieldPerCulture, a mapped culture searches
